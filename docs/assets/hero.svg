@@ -1,0 +1,203 @@
+<svg width="100%" viewBox="0 0 1200 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">rs-dots-and-boxes — Dots and Boxes in your terminal — 2 × 2 to 5 × 5 boxes, solved small boards, replay</title>
+  <desc id="hero-desc">A terminal Dots and Boxes game showing a three-by-three box board after seventeen edges with one blue and three red boxes, exact edge values for the player to move, a chain summary with the long chain rule, replay progress, and a perfect-3x3.dnbrec record.</desc>
+
+  <style>
+    .title,
+    .subtitle,
+    .eyebrow,
+    .label,
+    .small {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    .title { font-size: 46px; font-weight: 700; letter-spacing: -1.3px; fill: #2C2C2A; }
+    .subtitle { font-size: 15px; font-weight: 400; fill: #5F5E5A; }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 2.4px; fill: #185FA5; }
+    .label { font-size: 10px; font-weight: 700; letter-spacing: 1.1px; fill: #5F5E5A; }
+    .small { font-size: 11px; font-weight: 600; fill: #5F5E5A; }
+    .file-name { font-size: 12px; font-weight: 600; fill: #2C2C2A; }
+    .eval-text { font-size: 10px; font-weight: 700; fill: #5F5E5A; }
+    .mark { font-size: 15px; font-weight: 700; fill: #FFFFFF; }
+
+    .terminal { fill: #F8F7F3; stroke: #5F5E5A; stroke-width: 1.2; }
+    .panel { fill: #F1EFE8; stroke: #C7C5BD; stroke-width: 0.8; }
+    .panel-line { stroke: #C7C5BD; stroke-width: 0.8; }
+    .rule { stroke: #185FA5; stroke-width: 2; stroke-linecap: round; }
+    .dot { fill: #5F5E5A; opacity: 0.5; }
+    .dotgrid { fill: #2C2C2A; }
+    .edge { stroke: #5F5E5A; stroke-width: 4; stroke-linecap: round; }
+    .edge-last { stroke: #BA7517; stroke-width: 5; stroke-linecap: round; }
+    .edge-free { stroke: #C7C5BD; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 2 6; }
+    .box-blue { fill: #185FA5; }
+    .box-red { fill: #A32D2D; }
+    .eval-track { fill: #E5E3DC; }
+    .eval-best { fill: #3B6D11; }
+    .eval-same { fill: #BA7517; }
+    .chain { fill: #F8F7F3; stroke: #5F5E5A; stroke-width: 1; }
+    .tick { stroke: #5F5E5A; stroke-width: 1.2; stroke-linecap: round; }
+    .tick-active { stroke: #185FA5; stroke-width: 2; stroke-linecap: round; }
+    .play { fill: #185FA5; }
+    .file { fill: #F8F7F3; stroke: #5F5E5A; stroke-width: 1; stroke-linejoin: round; }
+
+    @media (prefers-color-scheme: dark) {
+      .title { fill: #E5E5E2; }
+      .subtitle { fill: #B4B2A9; }
+      .eyebrow { fill: #85B7EB; }
+      .label { fill: #B4B2A9; }
+      .small { fill: #C7C5BD; }
+      .file-name { fill: #E5E5E2; }
+      .eval-text { fill: #C7C5BD; }
+
+      .terminal { fill: #20201E; stroke: #B4B2A9; }
+      .panel { fill: #3A3A37; stroke: #5F5E5A; }
+      .panel-line { stroke: #5F5E5A; }
+      .rule { stroke: #85B7EB; }
+      .dot { fill: #B4B2A9; }
+      .dotgrid { fill: #E5E5E2; }
+      .edge { stroke: #B4B2A9; }
+      .edge-last { stroke: #EF9F27; }
+      .edge-free { stroke: #5F5E5A; }
+      .box-blue { fill: #378ADD; }
+      .box-red { fill: #E24B4A; }
+      .eval-track { fill: #282826; }
+      .eval-best { fill: #97C459; }
+      .eval-same { fill: #EF9F27; }
+      .chain { fill: #282826; stroke: #B4B2A9; }
+      .tick { stroke: #B4B2A9; }
+      .tick-active { stroke: #85B7EB; }
+      .play { fill: #85B7EB; }
+      .file { fill: #282826; stroke: #B4B2A9; }
+    }
+  </style>
+
+  <!-- Title block -->
+  <text class="eyebrow" x="50" y="91">TERMINAL STRATEGY GAME</text>
+  <text class="title" x="46" y="153">rs-dots-and-boxes</text>
+  <text class="subtitle" x="50" y="196">Dots and Boxes in your terminal — 2 × 2 to 5 × 5 boxes,</text>
+  <text class="subtitle" x="50" y="219">small boards solved, play, analyse, replay</text>
+  <path class="rule" d="M50 244 H415"/>
+
+  <!-- Terminal frame -->
+  <rect class="terminal" x="470" y="24" width="700" height="312" rx="14"/>
+  <path class="panel-line" d="M470 72 H1170"/>
+  <circle class="dot" cx="494" cy="48" r="4"/>
+  <circle class="dot" cx="510" cy="48" r="4"/>
+  <circle class="dot" cx="526" cy="48" r="4"/>
+  <text class="label" x="554" y="52">RS-DOTS-AND-BOXES · EVALUATION</text>
+  <text class="small mono" x="1142" y="52" text-anchor="end">Bob 3 – Alice 1</text>
+
+  <!-- Three-by-three box board after seventeen edges -->
+  <rect class="panel" x="492" y="86" width="380" height="199" rx="8"/>
+  <text class="label" x="508" y="108">BOARD · 3 × 3 BOXES</text>
+  <rect class="box-blue" x="545" y="133" width="42" height="42" rx="6"/>
+  <text class="mark mono" x="566.0" y="159.0" text-anchor="middle">Y</text>
+  <rect class="box-red" x="597" y="133" width="42" height="42" rx="6"/>
+  <text class="mark mono" x="618.0" y="159.0" text-anchor="middle">C</text>
+  <rect class="box-red" x="649" y="133" width="42" height="42" rx="6"/>
+  <text class="mark mono" x="670.0" y="159.0" text-anchor="middle">C</text>
+  <rect class="box-red" x="649" y="237" width="42" height="42" rx="6"/>
+  <text class="mark mono" x="670.0" y="263.0" text-anchor="middle">C</text>
+  <path class="edge" d="M547 128 H585"/>
+  <path class="edge" d="M599 128 H637"/>
+  <path class="edge" d="M651 128 H689"/>
+  <path class="edge" d="M547 180 H585"/>
+  <path class="edge" d="M599 180 H637"/>
+  <path class="edge" d="M651 180 H689"/>
+  <path class="edge" d="M547 232 H585"/>
+  <path class="edge" d="M599 232 H637"/>
+  <path class="edge" d="M651 232 H689"/>
+  <path class="edge" d="M547 284 H585"/>
+  <path class="edge-free" d="M599 284 H637"/>
+  <path class="edge" d="M651 284 H689"/>
+  <path class="edge" d="M540 135 V173"/>
+  <path class="edge" d="M592 135 V173"/>
+  <path class="edge" d="M644 135 V173"/>
+  <path class="edge" d="M696 135 V173"/>
+  <path class="edge-free" d="M540 187 V225"/>
+  <path class="edge-free" d="M592 187 V225"/>
+  <path class="edge-free" d="M644 187 V225"/>
+  <path class="edge-free" d="M696 187 V225"/>
+  <path class="edge-free" d="M540 239 V277"/>
+  <path class="edge-free" d="M592 239 V277"/>
+  <path class="edge" d="M644 239 V277"/>
+  <path class="edge-last" d="M696 239 V277"/>
+  <circle class="dotgrid" cx="540" cy="128" r="4.5"/>
+  <circle class="dotgrid" cx="592" cy="128" r="4.5"/>
+  <circle class="dotgrid" cx="644" cy="128" r="4.5"/>
+  <circle class="dotgrid" cx="696" cy="128" r="4.5"/>
+  <circle class="dotgrid" cx="540" cy="180" r="4.5"/>
+  <circle class="dotgrid" cx="592" cy="180" r="4.5"/>
+  <circle class="dotgrid" cx="644" cy="180" r="4.5"/>
+  <circle class="dotgrid" cx="696" cy="180" r="4.5"/>
+  <circle class="dotgrid" cx="540" cy="232" r="4.5"/>
+  <circle class="dotgrid" cx="592" cy="232" r="4.5"/>
+  <circle class="dotgrid" cx="644" cy="232" r="4.5"/>
+  <circle class="dotgrid" cx="696" cy="232" r="4.5"/>
+  <circle class="dotgrid" cx="540" cy="284" r="4.5"/>
+  <circle class="dotgrid" cx="592" cy="284" r="4.5"/>
+  <circle class="dotgrid" cx="644" cy="284" r="4.5"/>
+  <circle class="dotgrid" cx="696" cy="284" r="4.5"/>
+
+
+  <!-- Chain summary -->
+  <text class="label" x="742" y="140">CHAINS</text>
+  <rect class="chain" x="742" y="150" width="20" height="14" rx="3"/>
+  <rect class="chain" x="765" y="150" width="20" height="14" rx="3"/>
+  <rect class="chain" x="788" y="150" width="20" height="14" rx="3"/>
+  <text class="small mono" x="818" y="161">3</text>
+  <rect class="chain" x="742" y="172" width="20" height="14" rx="3"/>
+  <rect class="chain" x="765" y="172" width="20" height="14" rx="3"/>
+  <text class="small mono" x="795" y="183">2</text>
+  <text class="label" x="742" y="216">LONG CHAIN RULE</text>
+  <text class="small mono" x="742" y="234">16 + 1 = 17</text>
+  <text class="small" x="742" y="252">odd: second player</text>
+
+  <!-- Exact values of the undrawn edges for the player to move -->
+  <rect class="panel" x="894" y="86" width="252" height="199" rx="8"/>
+  <text class="label" x="910" y="108">EDGE VALUES · EXACT</text>
+  <text class="eval-text mono" x="911" y="141">b3-b4</text>
+  <rect class="eval-track" x="966" y="132" width="140" height="10" rx="5"/>
+  <rect class="eval-best" x="966" y="132" width="142" height="10" rx="5"/>
+  <text class="eval-text mono" x="1134" y="141" text-anchor="end">+3</text>
+  <text class="eval-text mono" x="911" y="158">a2-a3</text>
+  <rect class="eval-track" x="966" y="149" width="140" height="10" rx="5"/>
+  <rect class="eval-same" x="966" y="149" width="50" height="10" rx="5"/>
+  <text class="eval-text mono" x="1134" y="158" text-anchor="end">+1</text>
+  <text class="eval-text mono" x="911" y="175">b2-b3</text>
+  <rect class="eval-track" x="966" y="166" width="140" height="10" rx="5"/>
+  <rect class="eval-same" x="966" y="166" width="50" height="10" rx="5"/>
+  <text class="eval-text mono" x="1134" y="175" text-anchor="end">+1</text>
+  <text class="eval-text mono" x="911" y="192">c2-c3</text>
+  <rect class="eval-track" x="966" y="183" width="140" height="10" rx="5"/>
+  <rect class="eval-same" x="966" y="183" width="50" height="10" rx="5"/>
+  <text class="eval-text mono" x="1134" y="192" text-anchor="end">+1</text>
+  <text class="eval-text mono" x="911" y="209">d2-d3</text>
+  <rect class="eval-track" x="966" y="200" width="140" height="10" rx="5"/>
+  <rect class="eval-same" x="966" y="200" width="50" height="10" rx="5"/>
+  <text class="eval-text mono" x="1134" y="209" text-anchor="end">+1</text>
+  <text class="eval-text mono" x="911" y="226">a3-a4</text>
+  <rect class="eval-track" x="966" y="217" width="140" height="10" rx="5"/>
+  <rect class="eval-same" x="966" y="217" width="50" height="10" rx="5"/>
+  <text class="eval-text mono" x="1134" y="226" text-anchor="end">+1</text>
+  <text class="eval-text mono" x="911" y="243">b4-c4</text>
+  <rect class="eval-track" x="966" y="234" width="140" height="10" rx="5"/>
+  <rect class="eval-same" x="966" y="234" width="50" height="10" rx="5"/>
+  <text class="eval-text mono" x="1134" y="243" text-anchor="end">+1</text>
+
+  <!-- Replay strip: seventeen active ticks out of twenty-four -->
+  <rect class="panel" x="492" y="296" width="390" height="29" rx="8"/>
+  <path class="play" d="M510 305 L510 317 L520 311 Z"/>
+  <text class="small mono" x="529" y="315">17/24</text>
+  <path class="tick-active" d="M600 304 V317 M610 304 V317 M620 304 V317 M630 304 V317 M640 304 V317 M650 304 V317 M660 304 V317 M670 304 V317 M680 304 V317 M690 304 V317 M700 304 V317 M710 304 V317 M720 304 V317 M730 304 V317 M740 304 V317 M750 304 V317 M760 304 V317 M600 321 H760"/>
+  <path class="tick" d="M770 304 V317 M780 304 V317 M790 304 V317 M800 304 V317 M810 304 V317 M820 304 V317 M830 304 V317"/>
+
+  <!-- Record file -->
+  <rect class="panel" x="894" y="296" width="252" height="29" rx="8"/>
+  <path class="file" d="M910 301 H922 L929 308 V320 H910 Z M922 301 V308 H929"/>
+  <path class="panel-line" d="M914 312 H925 M914 316 H925"/>
+  <text class="file-name mono" x="942" y="315">perfect-3x3.dnbrec</text>
+</svg>

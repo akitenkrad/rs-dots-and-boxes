@@ -1,0 +1,26 @@
+                                                                                          
+                                                                                          
+                                                                                          
+                                                                                          
+                                                                                          
+                           ●─────●─────●   DOTS AND BOXES                                 
+                           │  Y  │  C  │   DRAW · CLOSE · SCORE                           
+                           ●─────●─────●                                                  
+                                     rs-dots-and-boxes                                    
+               Dots and Boxes — 2×2 to 5×5 boxes, analysis and record replay              
+                ╭ Settings ──────────────────────────────────────────────╮                
+                │                                                        │                
+                │   Enter   Start game                                   │                
+                │   d   Difficulty    Normal                             │                
+                │   f   First player  You                                │                
+                │   z   Board (boxes) 3×3                                │                
+                │   l   Language      English                            │                
+                │   q   Quit           a   About                         │                
+                │                                                        │                
+                ╰────────────────────────────────────────────────────────╯                
+                               Press Enter / Space to start                               
+                                                                                          
+                                                                                          
+                                                                                          
+                                                                                          
+                                                                                   v0.1.0 

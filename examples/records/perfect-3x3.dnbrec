@@ -1,0 +1,32 @@
+# rs-dots-and-boxes record v1
+# Both sides play a best edge (lowest-numbered on ties): the second player wins 6-3.
+cols  = 3
+rows  = 3
+first = human
+human = Alice
+cpu   = Bob
+
+a1-b1
+b1-c1
+c1-d1
+a3-b3
+a2-b2
+a1-a2
+b1-b2
+b2-c2
+c1-c2
+b3-c3
+c2-d2
+d1-d2
+c3-d3
+a4-b4
+c3-c4
+c4-d4
+d3-d4
+b3-b4
+b4-c4
+a3-a4
+a2-a3
+b2-b3
+c2-c3
+d2-d3

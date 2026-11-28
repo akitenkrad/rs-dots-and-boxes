@@ -1,0 +1,26 @@
+╭────────────────────────────────────────────────────────────────────────────────────────╮
+│ DOTS AND BOXES   Your turn (Blue)  Difficulty Normal  Board 3×3                        │
+╰────────────────────────────────────────────────────────────────────────────────────────╯
+                                                              ╭ Status ──────────────────╮
+                                                              │ You Blue  CPU Red        │
+                                                              │ Difficulty Normal        │
+                       a     b     c     d                    │ Score You 0 – CPU 1      │
+                     1 ●─────●  ·  ●  ·  ●                    │ Boxes left 8             │
+                       │  C  │     ·     │                    │ Your turn — pick an edge │
+                       │     │           │                    │                          │
+                     2 ●─────●  ·  ●  ·  ●                    ╰──────────────────────────╯
+                       ·     ·     ·     ·                    ╭ Session score ───────────╮
+                                                              │ Wins 0 Losses 0 Draws 0  │
+                     3 ●  ·  ●  ·  ●─────●                    │                          │
+                       ·     │     ·     ·                    ╰──────────────────────────╯
+                             │                                ╭ Evaluation ──────────────╮
+                     4 ●  ·  ●  ·  ●  ·  ●                    │ Cursor b2-c2 -5          │
+                    ▸ b2-c2  -5                               │ Best b1-c1 -5 +16 tied   │
+                                                              │ Chains none Loops none   │
+                                                              │ Dots+long: 16+0=16 even  │
+                                                              │ guide: first (You)       │
+                                                              ╰──────────────────────────╯
+╭────────────────────────────────────────────────────────────────────────────────────────╮
+│               Arrows  Select edge  Tab  Horiz/Vert  Enter  Draw  h  Hint               │
+│                    e  Evaluation  s  Save  n  New  t  Title  q  Exit                   │
+╰────────────────────────────────────────────────────────────────────────────────────────╯

@@ -1,0 +1,20 @@
+# rs-dots-and-boxes record v1
+# A 2x2 board has an even number of boxes, so a game can end in a draw.
+cols  = 2
+rows  = 2
+first = human
+human = Alice
+cpu   = Bob
+
+a2-a3
+b2-b3
+b1-c1
+c2-c3
+a1-a2
+b1-b2
+a3-b3
+a2-b2
+a1-b1
+c1-c2
+b2-c2
+b3-c3

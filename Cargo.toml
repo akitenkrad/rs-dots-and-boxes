@@ -1,0 +1,19 @@
+[package]
+name = "rs-dots-and-boxes"
+version = "0.1.0"
+edition = "2024"
+description = "Dots and Boxes in your terminal: play, analyse, and replay on boards from 2 x 2 to 5 x 5 boxes"
+license = "MIT"
+repository = "https://github.com/akitenkrad/rs-dots-and-boxes"
+readme = "README.md"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+ratatui = "0.30"
+ratatui-image = { version = "11.1.0", default-features = false, features = ["crossterm"] }
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+term-graphics = { git = "https://github.com/akitenkrad/rs-term-graphics", rev = "4d87a91240f04e7c96ff0ebdd9da89b9973130f5", features = ["clap"] }
+
+# The full solve and the exhaustive cross-checks are slow without optimisation (3x3: 2.3 s at opt-level 0).
+[profile.test]
+opt-level = 1
