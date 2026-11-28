@@ -208,11 +208,12 @@ fn evaluation_values_add_the_current_score_difference() {
     let evaluation = EdgeEvaluation::from_table(&game, &table);
     assert_eq!(evaluation.mover, Side::Cpu);
     assert_eq!(evaluation.best_value(), Some(1 + table.value(game.drawn())));
-    for candidate in 0..board.edges() {
+    assert_eq!(evaluation.values.len(), board.edges());
+    for (candidate, value) in evaluation.values.iter().enumerate() {
         if game.is_drawn(candidate) {
-            assert_eq!(evaluation.values[candidate], None);
+            assert_eq!(*value, None);
         } else {
-            assert_eq!(evaluation.values[candidate], Some(1 + table.move_value(game.drawn(), candidate)));
+            assert_eq!(*value, Some(1 + table.move_value(game.drawn(), candidate)));
         }
     }
 }
