@@ -99,7 +99,7 @@ fn replay_print_distinguishes_draw_and_unfinished() {
 
     let output = run_with_stdin(&["replay", "-", "--print"], "a1-b1\nb2-c2\n");
     assert!(output.status.success());
-    assert!(String::from_utf8(output.stdout).unwrap().ends_with("End of record (unfinished)\n"));
+    assert!(String::from_utf8(output.stdout).unwrap().ends_with("Record ended (unfinished)\n"));
 }
 
 #[test]
