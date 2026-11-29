@@ -1,6 +1,6 @@
 //! 画面遷移，入力，アニメーション，全解析の表の計算と別スレッドの探索の状態管理．
 
-use std::cell::RefCell;
+use std::cell::{Cell as StdCell, RefCell};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -9,6 +9,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::ai::{self, Difficulty, Rng};
+use crate::analysis::{Evaluator, TrailPoint, evaluation_trail_with};
 use crate::game::{BoardSize, Edge, Game, Outcome, Side, edge_name};
 use crate::graphics::{GraphicsDetection, TerminalPixelSize, update_cell_pixels};
 use crate::i18n::{Lang, Msg};
@@ -16,6 +17,7 @@ use crate::record::{EXTENSION, Record, to_text};
 use crate::search::{SearchLimits, SearchResult, search};
 use crate::solver::{self, Table};
 use crate::ui::board_image::BoardImageCache;
+use crate::ui::result_image::ResultImageCache;
 use crate::ui::title_image::TitleImageCache;
 
 /// CPU が手番の最初の辺を選ぶまでの間．
@@ -205,6 +207,30 @@ pub enum Hint {
     Edges { edges: Vec<usize>, value: i32, exact: bool },
 }
 
+/// 結果画面の評価の推移の帯の値．どの対局・どの側から見た値かを持つ．
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrailData {
+    pub size: BoardSize,
+    pub first: Side,
+    /// 引いた辺．
+    pub moves: Vec<usize>,
+    /// どちらの側から見た値か．
+    pub perspective: Side,
+    /// 推定（深さ固定の探索）か．`false` なら全解析の理論値．
+    pub estimate: bool,
+    pub points: Vec<TrailPoint>,
+}
+
+/// 結果画面の帯の状態．推定（と表がまだ無い全解析の盤）は別スレッドで求め，その間は «解析中…» を出す．
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ResultTrail {
+    /// まだ求めていない（終局していない，または位置が変わって捨てた）．
+    Idle,
+    /// 別スレッドで求めている．
+    Solving,
+    Ready(TrailData),
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Stats {
     pub wins: u32,
@@ -246,6 +272,10 @@ enum WorkerMessage {
         for_hint: bool,
         evaluation: EdgeEvaluation,
     },
+    Trail {
+        job: u64,
+        trail: TrailData,
+    },
 }
 
 pub struct App {
@@ -275,8 +305,14 @@ pub struct App {
     pub board_images: RefCell<BoardImageCache>,
     /// タイトルロゴの画像と protocol のキャッシュ．
     pub title_images: RefCell<TitleImageCache>,
+    /// 結果画面の画像（最終局面の縮図と評価の推移の帯）と protocol のキャッシュ．
+    pub result_images: RefCell<ResultImageCache>,
     /// この対局でヒントを求めた回数（通常の対局だけ）．
     pub hints_used: u32,
+    /// 結果画面の帯の状態．
+    pub result_trail: ResultTrail,
+    trail_job: u64,
+    trail_requests: StdCell<usize>,
     record_dir: PathBuf,
     rng: Rng,
     generation: u64,
@@ -321,7 +357,11 @@ impl App {
             graphics: GraphicsDetection::default(),
             board_images: RefCell::new(BoardImageCache::new()),
             title_images: RefCell::new(TitleImageCache::new()),
+            result_images: RefCell::new(ResultImageCache::new()),
             hints_used: 0,
+            result_trail: ResultTrail::Idle,
+            trail_job: 0,
+            trail_requests: StdCell::new(0),
             record_dir: PathBuf::from("."),
             rng: Rng::seeded(),
             generation: 0,
@@ -371,6 +411,7 @@ impl App {
         self.graphics = detection;
         self.board_images.get_mut().clear();
         self.title_images.get_mut().clear();
+        self.result_images.get_mut().clear();
     }
 
     /// 端末の大きさが変わったときに，1 セルの画素数を求め直す．
@@ -379,6 +420,7 @@ impl App {
         // 端末の大きさか 1 セルの画素数が変わったので，盤とロゴの画像を作り直す．
         self.board_images.get_mut().clear();
         self.title_images.get_mut().clear();
+        self.result_images.get_mut().clear();
     }
 
     pub fn replay(&self) -> Option<&ReplayState> {
@@ -479,6 +521,107 @@ impl App {
             }
             std::thread::sleep(Duration::from_millis(2));
         }
+    }
+
+    /// 結果画面の帯を見る側．通常の対局は人間の側，リプレイは先手の側．
+    pub fn trail_perspective(&self) -> Side {
+        match &self.mode {
+            Mode::Normal => Side::Human,
+            Mode::Replay(replay) => replay.record.first,
+        }
+    }
+
+    /// 今の対局の帯の入力（盤・先手・引いた辺・見る側）．
+    fn trail_input(&self) -> (BoardSize, Side, Vec<usize>, Side) {
+        (
+            self.game.size,
+            self.game.first,
+            self.game.history.iter().map(|step| step.edge).collect(),
+            self.trail_perspective(),
+        )
+    }
+
+    /// 結果画面の帯を求め始める（終局時に 1 回）．全解析の表がすでにある盤はこの場で表を引き，
+    /// それ以外（推定の盤と，表がまだできていない全解析の盤）は別スレッドで求めて [`App::on_tick`] で受け取る．
+    pub fn request_result_trail(&mut self) {
+        self.trail_job = self.trail_job.wrapping_add(1);
+        self.trail_requests.set(self.trail_requests.get() + 1);
+        let (size, first, moves, perspective) = self.trail_input();
+        if size.solvable() && solver::is_cached(size) {
+            let evaluator = Evaluator::for_size(size);
+            let points = evaluation_trail_with(&evaluator, size, first, &moves, perspective);
+            self.result_trail = ResultTrail::Ready(TrailData {
+                size,
+                first,
+                moves,
+                perspective,
+                estimate: false,
+                points,
+            });
+            return;
+        }
+        self.result_trail = ResultTrail::Solving;
+        let job = self.trail_job;
+        let sender = self.worker_tx.clone();
+        std::thread::spawn(move || {
+            let evaluator = Evaluator::for_size(size);
+            let points = evaluation_trail_with(&evaluator, size, first, &moves, perspective);
+            let trail = TrailData {
+                size,
+                first,
+                moves,
+                perspective,
+                estimate: evaluator.is_estimate(),
+                points,
+            };
+            let _ = sender.send(WorkerMessage::Trail { job, trail });
+        });
+    }
+
+    /// 帯をこの場で求める（テストと画面の書き出し用．別スレッドを使わない）．
+    #[doc(hidden)]
+    pub fn compute_result_trail_now(&mut self) {
+        self.trail_job = self.trail_job.wrapping_add(1);
+        self.trail_requests.set(self.trail_requests.get() + 1);
+        let (size, first, moves, perspective) = self.trail_input();
+        let evaluator = Evaluator::for_size(size);
+        let points = evaluation_trail_with(&evaluator, size, first, &moves, perspective);
+        self.result_trail = ResultTrail::Ready(TrailData {
+            size,
+            first,
+            moves,
+            perspective,
+            estimate: evaluator.is_estimate(),
+            points,
+        });
+    }
+
+    /// 別スレッドの帯が届くまで待つ（テスト用）．`timeout` までに届けば `true`．
+    #[doc(hidden)]
+    pub fn wait_for_result_trail(&mut self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        loop {
+            self.poll_workers();
+            if matches!(self.result_trail, ResultTrail::Ready(_)) {
+                return true;
+            }
+            if !matches!(self.result_trail, ResultTrail::Solving) || Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    /// 帯を求め始めた回数（テスト用）．
+    #[doc(hidden)]
+    pub fn trail_request_count(&self) -> usize {
+        self.trail_requests.get()
+    }
+
+    /// 求めている途中・求め終えた帯を捨てる（届いた古い計算の結果も受け取らない）．
+    fn discard_result_trail(&mut self) {
+        self.trail_job = self.trail_job.wrapping_add(1);
+        self.result_trail = ResultTrail::Idle;
     }
 
     pub fn start(&mut self) {
@@ -696,6 +839,10 @@ impl App {
         self.frame = self.frame.wrapping_add(1);
         self.poll_workers();
         self.update_particles();
+        // 終局の画面で帯をまだ求めていなければ求め始める（終局時に求め始めるので，ふつうは通らない）．
+        if self.screen == Screen::GameOver && self.result_trail == ResultTrail::Idle {
+            self.request_result_trail();
+        }
 
         if self.screen == Screen::GameOver
             && self.replay().is_some_and(|replay| replay.exit_on_end)
@@ -803,6 +950,9 @@ impl App {
                 } if generation == self.generation && matches!(self.analysis, Analysis::Thinking { job_id: expected, .. } if expected == job_id) => {
                     self.apply_analysis(for_hint, evaluation);
                 }
+                WorkerMessage::Trail { job, trail } if job == self.trail_job && self.result_trail == ResultTrail::Solving => {
+                    self.result_trail = ResultTrail::Ready(trail);
+                }
                 _ => {}
             }
         }
@@ -812,6 +962,7 @@ impl App {
         self.generation = self.generation.wrapping_add(1);
         self.cpu = None;
         self.analysis = Analysis::Idle;
+        self.discard_result_trail();
     }
 
     fn go_to_title(&mut self) {
@@ -829,6 +980,8 @@ impl App {
         };
         self.screen = Screen::GameOver;
         self.game_over_at = Some(Instant::now());
+        // 結果画面の帯を終局時に一度だけ求め始める．
+        self.request_result_trail();
         match outcome {
             Outcome::Win(Side::Human) => {
                 self.stats.wins += 1;
@@ -897,6 +1050,8 @@ impl App {
         self.particles.clear();
         self.game_over_at = None;
         self.message.clear();
+        self.result_images.get_mut().clear();
+        self.board_images.get_mut().clear();
     }
 
     fn change_replay_speed(&mut self, faster: bool) {
@@ -991,6 +1146,8 @@ impl App {
         self.game_over_at = Some(Instant::now());
         self.cpu = None;
         self.stroke = None;
+        // 結果画面の帯を一度だけ求め始める（位置を動かせば捨てて，最後の局面に戻ったときに求め直す）．
+        self.request_result_trail();
         self.message = match self.game.outcome() {
             Some(Outcome::Win(side)) => self.lang.winner(self.side_name(side)),
             Some(Outcome::Draw) => Msg::Draw.text(self.lang).into(),

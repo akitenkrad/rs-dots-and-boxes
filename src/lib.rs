@@ -1,6 +1,7 @@
 //! 盤可変のターミナル点と箱（Dots and Boxes）．
 
 pub mod ai;
+pub mod analysis;
 pub mod app;
 pub mod build_info;
 pub mod chains;

@@ -185,6 +185,19 @@ impl Lang {
         }
     }
 
+    /// 結果のカードの通算成績（短い形）．
+    pub fn compact_stats(self, wins: u32, losses: u32, draws: u32) -> String {
+        match self {
+            Self::En => format!("W{wins} L{losses} D{draws}"),
+            Self::Ja => format!("{wins}勝 {losses}敗 {draws}分"),
+        }
+    }
+
+    /// 結果のカードの難しさ．
+    pub fn difficulty_card(self, label: &str) -> String {
+        format!("{} {label}", Msg::Difficulty.text(self))
+    }
+
     /// 結果の枠の盤の大きさ．
     pub fn board_card(self, cols: usize, rows: usize) -> String {
         format!("{} {cols}×{rows}", Msg::Board.text(self))
@@ -361,7 +374,17 @@ messages! {
     GraphicsDemoHint => ("Press any key to return", "何かキーを押すと戻ります"),
     GraphicsUnavailable => ("Images are not shown", "画像は表示しません"),
     BackOne => ("Back one", "1 手戻る"),
-    Beginning => ("Start", "最初"),
+    Beginning => ("Start", "先頭へ"),
+    Solved => ("solved:", "理論値:"),
+    Estimate => ("estimate:", "推定:"),
+    TrailWin => ("win", "勝ち"),
+    TrailDraw => ("draw", "引分"),
+    TrailLoss => ("loss", "負け"),
+    Ahead => ("ahead", "優勢"),
+    TrailEven => ("even", "互角"),
+    Behind => ("behind", "劣勢"),
+    Blunder => ("blunder", "悪手"),
+    Blunders => ("Blunders", "悪手の数"),
 }
 
 /// 画像方式の判定理由（[`GraphicsReason`]）を英日の文言にする．共通 crate は文言を持たない．

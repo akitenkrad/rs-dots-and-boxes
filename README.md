@@ -33,7 +33,7 @@ Press `a` on the title screen to open the About screen (rules, how to read the e
 
 ## Documentation
 
-- [Playing rs-dots-and-boxes](docs/gameplay.md) — rules, board size, settings, controls and the evaluation panel
+- [Playing rs-dots-and-boxes](docs/gameplay.md) — rules, board size, settings, controls, the evaluation panel and the result screen
 - [Strategy, analysis and search](docs/strategy.md) — what is known, chains and the long chain rule, how the board is solved and searched
 - [Game records and replay](docs/replay.md) — the `.dnbrec` format, replay options and recording videos
 - [Development](docs/development.md) — source layout and tests

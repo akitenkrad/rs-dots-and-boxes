@@ -33,7 +33,7 @@ rs-dots-and-boxes graphics                                         # check termi
 
 ## ドキュメント
 
-- [遊び方](docs/gameplay.ja.md) — ルール，盤の大きさ，設定，操作，評価の欄
+- [遊び方](docs/gameplay.ja.md) — ルール，盤の大きさ，設定，操作，評価の欄，結果画面
 - [必勝法・解析・探索](docs/strategy.ja.md) — 分かっていること，鎖と長い鎖の規則，全解析と探索のしくみ
 - [棋譜とリプレイ](docs/replay.ja.md) — `.dnbrec` 形式，リプレイのオプション，録画
 - [開発者向け情報](docs/development.ja.md) — ソース構成とテスト

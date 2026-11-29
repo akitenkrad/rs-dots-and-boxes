@@ -44,3 +44,12 @@ mod ui_images;
 
 #[path = "all/ui_regression.rs"]
 mod ui_regression;
+
+#[path = "all/analysis.rs"]
+mod analysis;
+
+#[path = "all/result_images.rs"]
+mod result_images;
+
+#[path = "all/result_screen.rs"]
+mod result_screen;

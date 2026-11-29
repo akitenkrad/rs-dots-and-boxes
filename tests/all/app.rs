@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use rs_dots_and_boxes::ai::Difficulty;
-use rs_dots_and_boxes::app::{Analysis, App, BOARD_PRESETS, EdgeEvaluation, Hint, Mode, Screen, TableState};
+use rs_dots_and_boxes::app::{Analysis, App, BOARD_PRESETS, EdgeEvaluation, Hint, Mode, ResultTrail, Screen, TableState};
 use rs_dots_and_boxes::game::{BoardSize, Game, Side, parse_edge};
 use rs_dots_and_boxes::i18n::{Lang, Msg};
 use rs_dots_and_boxes::record::{self, Record};
@@ -348,4 +348,106 @@ fn finished_game_counts_the_session_score() {
     press(&mut app, KeyCode::Char('n'));
     assert_eq!(app.screen, Screen::Playing);
     assert!(app.game.history.is_empty());
+}
+
+/// 棋譜の最後の 1 手の手前まで進めた通常の対局（最後の手は人の手番）．
+fn one_move_before_the_end(record: &Record) -> (App, usize) {
+    let mut app = App::with_size(record.size).with_lang(Lang::En);
+    app.first = record.first;
+    app.start();
+    app.game = record.game_at(record.moves.len() - 1).unwrap();
+    assert_eq!(app.game.to_move, Side::Human);
+    let last = *record.moves.last().unwrap();
+    app.cursor = last;
+    (app, last)
+}
+
+#[test]
+fn result_band_of_a_solved_board_is_ready_at_the_end_of_the_game() {
+    let record = perfect_record();
+    // 表を先に作っておく（全解析の盤は表を引くだけなので，その場で求まる）．
+    solver::table(record.size).unwrap();
+    let mut record = record;
+    // 最後の手を人が引くように，先手を入れ替えた同じ手順にする．
+    if record.game_at(record.moves.len() - 1).unwrap().to_move != Side::Human {
+        record.first = record.first.other();
+    }
+    let (mut app, _) = one_move_before_the_end(&record);
+    assert_eq!(app.result_trail, ResultTrail::Idle);
+    press(&mut app, KeyCode::Enter);
+    finish_stroke(&mut app);
+    assert_eq!(app.screen, Screen::GameOver);
+    let ResultTrail::Ready(trail) = &app.result_trail else {
+        panic!("{:?}", app.result_trail)
+    };
+    assert!(!trail.estimate);
+    assert_eq!(trail.perspective, Side::Human);
+    assert_eq!(trail.points.len(), record.moves.len());
+    assert_eq!(app.trail_request_count(), 1);
+    // 終局の画面を何度描いても求め直さない．
+    app.on_tick();
+    app.on_tick();
+    assert_eq!(app.trail_request_count(), 1);
+}
+
+#[test]
+fn result_band_of_a_large_board_is_estimated_on_a_worker_thread() {
+    let record = record::parse(include_str!("../../examples/records/standard-5x5.dnbrec")).unwrap();
+    let (mut app, _) = one_move_before_the_end(&record);
+    press(&mut app, KeyCode::Enter);
+    finish_stroke(&mut app);
+    assert_eq!(app.screen, Screen::GameOver);
+    assert_eq!(app.result_trail, ResultTrail::Solving);
+    let text = super::ui::render_at(&app, 90, 26);
+    assert!(text.contains(Msg::Analyzing.text(Lang::En)), "{text}");
+    assert!(app.wait_for_result_trail(Duration::from_secs(120)));
+    let ResultTrail::Ready(trail) = &app.result_trail else { unreachable!() };
+    assert!(trail.estimate);
+    assert_eq!(trail.moves, record.moves);
+    assert_eq!(app.trail_request_count(), 1);
+    let text = super::ui::render_at(&app, 90, 26);
+    assert!(text.contains(Msg::Estimate.text(Lang::En)) && !text.contains(Msg::Analyzing.text(Lang::En)));
+}
+
+#[test]
+fn a_stale_result_band_is_discarded() {
+    let record = record::parse(include_str!("../../examples/records/standard-5x5.dnbrec")).unwrap();
+    for key in [KeyCode::Char('t'), KeyCode::Enter] {
+        let (mut app, _) = one_move_before_the_end(&record);
+        press(&mut app, KeyCode::Enter);
+        finish_stroke(&mut app);
+        assert_eq!(app.result_trail, ResultTrail::Solving);
+        // タイトルへ戻る・新しい対局で，求めている途中の帯を捨てる．
+        press(&mut app, key);
+        assert_eq!(app.result_trail, ResultTrail::Idle);
+        // 古い計算が届いても受け取らない．
+        assert!(!app.wait_for_result_trail(Duration::from_millis(10)));
+        std::thread::sleep(Duration::from_secs(4));
+        app.on_tick();
+        assert_eq!(app.result_trail, ResultTrail::Idle, "{key:?}");
+    }
+}
+
+#[test]
+fn replay_result_band_is_dropped_when_leaving_the_last_position_and_recomputed_on_return() {
+    let record = record::parse(include_str!("../../examples/records/standard-5x5.dnbrec")).unwrap();
+    let mut app = App::new_replay(record, Duration::from_millis(1_500), true, false, Lang::En);
+    press(&mut app, KeyCode::Char('G'));
+    assert_eq!(app.screen, Screen::GameOver);
+    assert_eq!(app.result_trail, ResultTrail::Solving);
+    assert_eq!(app.trail_request_count(), 1);
+    // 最後の局面から 1 手戻ると捨て，届いた古い結果も受け取らない．
+    press(&mut app, KeyCode::Left);
+    assert_eq!(app.screen, Screen::Playing);
+    assert_eq!(app.result_trail, ResultTrail::Idle);
+    // 最後の局面に戻ると求め直す．
+    press(&mut app, KeyCode::Char('G'));
+    assert_eq!(app.trail_request_count(), 2);
+    assert!(app.wait_for_result_trail(Duration::from_secs(120)));
+    let ResultTrail::Ready(trail) = &app.result_trail else { unreachable!() };
+    // リプレイは先手から見る．
+    assert_eq!(trail.perspective, app.replay().unwrap().record.first);
+    // `t` でタイトルへ戻ると捨てる．
+    press(&mut app, KeyCode::Char('t'));
+    assert_eq!(app.result_trail, ResultTrail::Idle);
 }

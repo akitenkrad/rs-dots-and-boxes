@@ -67,6 +67,8 @@ pub(crate) fn baseline_screens(lang: Lang) -> Vec<(&'static str, App)> {
     game_over.screen = Screen::GameOver;
     game_over.message = Msg::CpuWins.text(lang).into();
     game_over.stats.losses = 1;
+    // 結果画面の帯（全解析の表を引く理論値）．
+    game_over.compute_result_trail_now();
 
     // リプレイ: 同梱の 5×5 の途中（`End` と `←` で移る．`→` は実時間のアニメーションを始めるので使わない）．
     let standard = record::parse(include_str!("../../examples/records/standard-5x5.dnbrec")).unwrap();

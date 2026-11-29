@@ -13,7 +13,7 @@ use rs_dots_and_boxes::game::{BoardSize, Side, edge_name, parse_edge};
 use rs_dots_and_boxes::graphics::{CellPixels, GraphicsDetection, GraphicsMode, GraphicsReason};
 use rs_dots_and_boxes::i18n::Lang;
 use rs_dots_and_boxes::ui::board_image::board_cells;
-use rs_dots_and_boxes::ui::{board_block_size, required_terminal_size};
+use rs_dots_and_boxes::ui::{board_block_size, required_terminal_size, result_area};
 
 use super::ui::{render_at, render_buffer_at};
 use super::ui_regression::{BASELINE_HEIGHT, BASELINE_WIDTH, baseline_screens};
@@ -59,10 +59,15 @@ fn text_board_cells(buffer: &Buffer, rect: Rect) -> usize {
 
 /// 領域の外のセルの字がすべて同じか．
 fn same_outside(image: &Buffer, text: &Buffer, rect: Rect) -> Result<(), String> {
+    same_outside_all(image, text, &[rect])
+}
+
+/// どの領域にも入らないセルの字がすべて同じか．
+fn same_outside_all(image: &Buffer, text: &Buffer, rects: &[Rect]) -> Result<(), String> {
     let area = text.area;
     for y in 0..area.height {
         for x in 0..area.width {
-            if rect.contains((x, y).into()) {
+            if rects.iter().any(|rect| rect.contains((x, y).into())) {
                 continue;
             }
             if image[(x, y)].symbol() != text[(x, y)].symbol() {
@@ -159,7 +164,13 @@ fn baseline_screens_with_images_keep_the_text_outside_the_board() {
             let image = render_buffer_at(&app, BASELINE_WIDTH, BASELINE_HEIGHT);
             let rect = image_rect(BASELINE_WIDTH, BASELINE_HEIGHT, app.game.size);
             assert_eq!(text_board_cells(&image, rect), 0, "{lang:?} {name}");
-            same_outside(&image, &text, rect).unwrap_or_else(|error| panic!("{lang:?} {name}: {error}"));
+            if app.screen == Screen::GameOver {
+                // 結果の枠は縮図と帯を画像で置くので，枠の外だけを比べる（枠の中は `result_screen.rs`）．
+                let result = result_area(Rect::new(0, 0, BASELINE_WIDTH, BASELINE_HEIGHT));
+                same_outside_all(&image, &text, &[rect, result]).unwrap_or_else(|error| panic!("{lang:?} {name}: {error}"));
+            } else {
+                same_outside(&image, &text, rect).unwrap_or_else(|error| panic!("{lang:?} {name}: {error}"));
+            }
             assert_eq!(app.board_images.borrow().build_count(), 1, "{lang:?} {name}");
         }
     }
@@ -237,10 +248,11 @@ fn hint_does_not_flash_and_game_over_and_replay_are_images() {
             1,
             "game over rebuilt the board for a new frame"
         );
-        // 結果の枠や右の列は文字の描画と同じ（結果の枠の色は明滅するが字は同じ）．
+        // 結果の枠の外は文字の描画と同じ（結果の枠の中は縮図と帯の画像．`result_screen.rs` で確かめる）．
         game_over.frame = 0;
         let buffer = render_buffer_at(&game_over, BASELINE_WIDTH, BASELINE_HEIGHT);
-        same_outside(&buffer, &text, rect).unwrap_or_else(|error| panic!("{lang:?}: {error}"));
+        let result = result_area(Rect::new(0, 0, BASELINE_WIDTH, BASELINE_HEIGHT));
+        same_outside_all(&buffer, &text, &[rect, result]).unwrap_or_else(|error| panic!("{lang:?}: {error}"));
 
         graphics_on(&mut replay);
         let rect = image_rect(BASELINE_WIDTH, BASELINE_HEIGHT, replay.game.size);
