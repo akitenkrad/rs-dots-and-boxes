@@ -1,5 +1,6 @@
 //! 画面遷移，入力，アニメーション，全解析の表の計算と別スレッドの探索の状態管理．
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -14,6 +15,8 @@ use crate::i18n::{Lang, Msg};
 use crate::record::{EXTENSION, Record, to_text};
 use crate::search::{SearchLimits, SearchResult, search};
 use crate::solver::{self, Table};
+use crate::ui::board_image::BoardImageCache;
+use crate::ui::title_image::TitleImageCache;
 
 /// CPU が手番の最初の辺を選ぶまでの間．
 pub const CPU_THINK: Duration = Duration::from_millis(650);
@@ -266,8 +269,12 @@ pub struct App {
     pub game_over_at: Option<Instant>,
     pub stats: Stats,
     pub should_quit: bool,
-    /// 端末画像方式の判定結果（画像の描画は段 2 で入る．判定と終了時の消去はこの段から）．
+    /// 端末画像方式の判定結果．画像を使えるときは盤の点・辺・箱とタイトルロゴを画像で描く．
     pub graphics: GraphicsDetection,
+    /// 盤の画像と protocol のキャッシュ（描画は `&App` で行うので `RefCell`）．
+    pub board_images: RefCell<BoardImageCache>,
+    /// タイトルロゴの画像と protocol のキャッシュ．
+    pub title_images: RefCell<TitleImageCache>,
     /// この対局でヒントを求めた回数（通常の対局だけ）．
     pub hints_used: u32,
     record_dir: PathBuf,
@@ -312,6 +319,8 @@ impl App {
             stats: Stats::default(),
             should_quit: false,
             graphics: GraphicsDetection::default(),
+            board_images: RefCell::new(BoardImageCache::new()),
+            title_images: RefCell::new(TitleImageCache::new()),
             hints_used: 0,
             record_dir: PathBuf::from("."),
             rng: Rng::seeded(),
@@ -360,11 +369,16 @@ impl App {
     /// 起動時の画像方式の判定結果を受け取る．
     pub fn set_graphics_detection(&mut self, detection: GraphicsDetection) {
         self.graphics = detection;
+        self.board_images.get_mut().clear();
+        self.title_images.get_mut().clear();
     }
 
     /// 端末の大きさが変わったときに，1 セルの画素数を求め直す．
     pub fn update_graphics_cell_pixels(&mut self, size: TerminalPixelSize) {
         self.graphics.cell_pixels = update_cell_pixels(self.graphics.cell_pixels, size);
+        // 端末の大きさか 1 セルの画素数が変わったので，盤とロゴの画像を作り直す．
+        self.board_images.get_mut().clear();
+        self.title_images.get_mut().clear();
     }
 
     pub fn replay(&self) -> Option<&ReplayState> {

@@ -10,7 +10,7 @@ cargo run --release                      # 対局
 cargo run --release -- replay FILE       # 棋譜の再生
 ```
 
-rs-dots-and-boxes は Rust edition 2024 で，描画に [ratatui](https://ratatui.rs)，コマンドラインに [clap](https://docs.rs/clap) を使います．端末の画像方式の判定，端末の準備と後片付け，バージョンの文字列は [term-graphics](https://github.com/akitenkrad/rs-term-graphics)（コミットを固定）から使います．構成は [rs-connect-four](https://github.com/akitenkrad/rs-connect-four) と [rs-nim](https://github.com/akitenkrad/rs-nim) にそろえています．
+rs-dots-and-boxes は Rust edition 2024 で，描画に [ratatui](https://ratatui.rs)，コマンドラインに [clap](https://docs.rs/clap) を使います．端末の画像方式の判定，端末の準備と後片付け，画像のキャッシュ，タイトルロゴの線画フォント，バージョンの文字列は [term-graphics](https://github.com/akitenkrad/rs-term-graphics)（コミットを固定）から使います．構成は [rs-connect-four](https://github.com/akitenkrad/rs-connect-four) と [rs-nim](https://github.com/akitenkrad/rs-nim) にそろえています．
 
 ## ソース構成
 
@@ -27,7 +27,9 @@ rs-dots-and-boxes は Rust edition 2024 で，描画に [ratatui](https://ratatu
 | `src/record.rs` | `.dnbrec` 棋譜の読み書きと，任意の手数の局面の再構成 |
 | `src/i18n.rs` | 画面に出る全ての英語・日本語の文言 |
 | `src/app.rs` | 画面（タイトル・About・対局），入力と辺のカーソル，通常とリプレイのモード（リプレイからタイトルへの `t` を含む），全解析・CPU・評価の探索の別スレッド，辺のアニメーション，セッションの勝敗，紙吹雪と雨 |
-| `src/ui/mod.rs` | 文字の描画（About 画面とタイトル画面のバージョンを含む）と，盤ごとに必要な端末の大きさ |
+| `src/ui/mod.rs` | 描画（About 画面とタイトル画面のバージョンを含む）と，盤ごとに必要な端末の大きさ．端末が画像を出せるときは下の画像を使い，出せないときは文字で描く |
+| `src/ui/board_image.rs` | 点・辺・箱を 1 枚の画像に描く: 背景・未着手の辺の薄い点線・点（盤の大きさと 1 セルの画素数ごとに 1 回だけ描く），引かれた辺（直前の手は黄色で太く，同じ手番の他の辺は薄い黄色），取った側の色の箱，カーソルの枠，ヒントの線，評価の破線と値，伸びる辺と塗られる箱．盤の状態・大きさ・カーソル・直前の手番・ヒント・表示中の評価の色と値・量子化したアニメーションの進み・1 セルの画素数を鍵にキャッシュする |
+| `src/ui/title_image.rs` | «DOTS AND BOXES» のタイトルロゴを term-graphics の線画フォントで 1 枚の画像に描く（左右に青と赤の箱）．1 セルの画素数とセル数を鍵にキャッシュする |
 | `src/build_info.rs` | タイトルと About に出すバージョンの文字列 `v0.1.0 (abc1234)` |
 | `src/graphics.rs` | term-graphics の画像方式の判定を再エクスポートする．理由の文言は `i18n.rs` が持つ |
 
@@ -49,7 +51,9 @@ rs-dots-and-boxes は Rust edition 2024 で，描画に [ratatui](https://ratatu
 
 ```sh
 cargo test                              # 単体テストと結合テスト
-cargo test -- --ignored --nocapture     # 3x3 の全局面の検査，時間の測定，つよいの自己対戦，画面の出力
+cargo test -- --ignored --nocapture     # 3x3 の全局面の検査，時間の測定，つよいの自己対戦，画面の出力，PNG の書き出し
+UI_IMAGE_PNG_DIR=/tmp/dnb cargo test --lib -- --ignored --nocapture png   # 盤とロゴの画像を PNG に書き出す
+cargo test --release -- --ignored --nocapture board_image                 # 盤の画像の作成時間（5x5 で 2 ms 以内）
 cargo test --release -- --ignored --nocapture strong_self_play   # 4x4・5x5 でつよい対やさしい・ふつう
 RS_DOTS_AND_BOXES_WRITE=1 cargo test -- --ignored write_         # UI 基準と同梱の棋譜を書き直す
 cargo clippy --all-targets -- -D warnings
@@ -72,6 +76,9 @@ cargo fmt --check
 | `cli.rs` | `replay --print` の出力と誤り，`replay` と `--record-dir` / `--cols` / `--rows` の併用の拒否，盤の大きさの範囲 |
 | `about.rs` | About 画面の開閉，両方の言語で 80 × 24 に収まること，タイトル画面の `a About` とバージョン |
 | `graphics.rs` | 埋め込んだバージョン，画像方式の判定結果をアプリが保つこと，判定理由の全ての文言，端末の無い `graphics` |
+| `ui_images.rs` | 画像を使うとき，盤とロゴの画像の領域に文字の点・辺・箱の印と紙吹雪を書かないこと．ラベル・盤の下の行（カーソルの辺と値）・右の列・副題は文字のままで変わらないこと．終局とリプレイも画像で描くこと．ヒントが明滅しないこと．画像は鍵が変わったときだけ作り直すこと |
+
+画素のテストは `src/ui/board_image.rs`・`src/ui/title_image.rs` の単体テストにあります: 引かれた辺の画素があり未着手の辺には無いこと，閉じた箱の青と赤，直前の手の黄色と手番の薄い黄色，カーソルの枠，ヒントと評価の 3 色，アニメーションの進みで画素とキャッシュ鍵が変わること，2 × 2・3 × 3・5 × 5・5 × 2 などの盤と複数の 1 セルの画素数で画像の大きさが «セル数 × 1 セルの画素数» になること，ロゴの各字に画素があること．
 
 ### 大きい盤でのつよいの強さ
 

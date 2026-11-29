@@ -1825,7 +1825,7 @@ checksum = "55937e1799185b12863d447f42597ed69d9928686b8d88a1df17376a097d8369"
 [[package]]
 name = "term-graphics"
 version = "0.1.0"
-source = "git+https://github.com/akitenkrad/rs-term-graphics?rev=4d87a91240f04e7c96ff0ebdd9da89b9973130f5#4d87a91240f04e7c96ff0ebdd9da89b9973130f5"
+source = "git+https://github.com/akitenkrad/rs-term-graphics?rev=772b87f98119e2f5136207d6594fc30af8a2b041#772b87f98119e2f5136207d6594fc30af8a2b041"
 dependencies = [
  "clap",
  "image",

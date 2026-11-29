@@ -93,7 +93,12 @@ The interface is in English by default. Switch to Japanese with `l` on the title
 | `kitty`, `sixel`, `iterm2` | Use that protocol whatever the terminal answers, also inside tmux or GNU screen. The terminal is still asked for the size of one cell in pixels; no images when standard input or output is not a terminal or when that size is unknown |
 | `off` | Never use images |
 
-This version draws everything with text; the board and the title logo as images come in a later version. The detection already runs: `rs-dots-and-boxes graphics` prints the chosen protocol, the size of one cell in pixels and the reason for the choice, plus `TERM`, `TERM_PROGRAM`, tmux, screen and SSH, and shows a test image when images can be used (press any key to return). `replay --print` never asks the terminal. With kitty, images are deleted when the game exits, also on `Ctrl-C` or a crash.
+When images can be used, the board and the title logo are drawn as images:
+
+- **Board**: the dots, edges and boxes become one image; the column and row labels and the line under the board (the edge under the cursor and its value) stay text. Dots are round, drawn edges are thick grey lines, and edges not drawn yet are faint dotted lines. The last edge is thicker and yellow, and when one player drew several edges in a row (after closing boxes) the other edges of that turn are pale yellow. A closed box is filled with a rounded tile in the colour of the player who took it (you blue, the CPU red); the letters `Y` / `C` of the text board are not used. The selected edge has a white frame around it. A hint marks the best edges with a solid green line, without flashing. While the evaluation panel is open, edges not drawn yet are dashed in green (best), yellow (worse but the same result) or red (a worse result), with the final score difference written small beside each edge. A new edge grows from its left or top dot, and a closed box fills from its centre. Game over and replays use the same image.
+- **Title logo**: “DOTS AND BOXES” in a built-in stroke font with a soft glow (DOTS blue, AND grey, BOXES red), between a blue and a red box drawn with dots and edges, in the same three rows as the text logo. The logo does not move. When the terminal is too narrow for it, the text logo is used.
+
+With `--graphics off`, or when images cannot be used, everything is drawn with text as before. `rs-dots-and-boxes graphics` prints the chosen protocol, the size of one cell in pixels and the reason for the choice, plus `TERM`, `TERM_PROGRAM`, tmux, screen and SSH, and shows a test image when images can be used (press any key to return). `replay --print` never asks the terminal. With kitty, images are deleted when the game exits, also on `Ctrl-C` or a crash.
 
 ## Terminal requirements
 

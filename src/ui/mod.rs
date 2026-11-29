@@ -1,7 +1,12 @@
-//! 盤可変の点と箱をターミナルへ描画する（文字の描画）．
+//! 盤可変の点と箱をターミナルへ描画する．
 //!
 //! 1 箱は 6 列 × 3 行（点の行 1 ＋ 箱の中 2 行．点・辺は 1 列）．盤は幅 `6C+1`・高さ `3R+1` で，これに
-//! 左の行番号 3 列，上の列名 1 行，下の案内の行 1 行を足す（設計書 §5.1）．画像の描画は段 2 で足す．
+//! 左の行番号 3 列，上の列名 1 行，下の案内の行 1 行を足す（設計書 §5.1）．
+//! 端末が画像を出せるときは，盤の点・辺・箱（[`board_image`]）とタイトルロゴ（[`title_image`]）を画像で描く．
+//! 画像を使わないとき（`--graphics off`・テストの `TestBackend`）は文字で描く．
+
+pub mod board_image;
+pub mod title_image;
 
 use ratatui::{
     Frame,
@@ -11,6 +16,8 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, BorderType, Clear, Padding, Paragraph, Widget as _, Wrap},
 };
+
+use term_graphics::image_cache::{ImageRegions, place_image};
 
 use crate::app::{Analysis, App, EdgeClass, Hint, Screen};
 use crate::build_info;
@@ -36,6 +43,8 @@ const GREEN: Rgb = (90, 220, 130);
 const YELLOW: Rgb = (240, 200, 80);
 const DANGER: Rgb = (255, 88, 110);
 const PURPLE: Rgb = (165, 150, 255);
+/// 画像の描画で選択中の辺を囲む枠の色．
+const CURSOR: Rgb = (246, 246, 255);
 
 /// 1 箱の幅（列）．
 pub const BOX_WIDTH: u16 = 6;
@@ -114,6 +123,15 @@ fn box_color(side: Side) -> Rgb {
     }
 }
 
+/// 評価の欄の辺の色分けの色（文字・画像で共通）．
+fn edge_class_color(class: EdgeClass) -> Rgb {
+    match class {
+        EdgeClass::Best => GREEN,
+        EdgeClass::SameResult => YELLOW,
+        EdgeClass::WorseResult => DANGER,
+    }
+}
+
 fn centered(area: Rect, width: u16, height: u16) -> Rect {
     let width = width.min(area.width);
     let height = height.min(area.height);
@@ -166,12 +184,15 @@ pub fn draw(frame: &mut Frame, app: &App) {
         return;
     }
 
-    match app.screen {
+    let image_area = match app.screen {
         Screen::Title => draw_title(frame, app, area),
-        Screen::About => draw_about(frame, app, area),
+        Screen::About => {
+            draw_about(frame, app, area);
+            None
+        }
         Screen::Playing | Screen::GameOver => draw_game(frame, app, area),
-    }
-    draw_particles(frame.buffer_mut(), app, area);
+    };
+    draw_particles(frame.buffer_mut(), app, area, &ImageRegions::from(image_area));
     if app.screen == Screen::GameOver {
         let (_, _, side, _) = game_layout(area);
         let (result, _) = game_over_side_layout(app, side);
@@ -179,7 +200,13 @@ pub fn draw(frame: &mut Frame, app: &App) {
     }
 }
 
-fn draw_title(frame: &mut Frame, app: &App, area: Rect) {
+/// 画像を使えるか（画像方式が決まっていて，1 セルの画素数が分かっている）．
+fn graphics_enabled(app: &App) -> bool {
+    app.graphics.mode != crate::graphics::GraphicsMode::Off && app.graphics.cell_pixels.is_some()
+}
+
+/// タイトル画面を描く．ロゴを画像で描いたときはその領域を返す．
+fn draw_title(frame: &mut Frame, app: &App, area: Rect) -> Option<Rect> {
     let [_, logo, subtitle, menu, footer, _] = Layout::vertical([
         Constraint::Fill(1),
         Constraint::Length(3),
@@ -205,7 +232,10 @@ fn draw_title(frame: &mut Frame, app: &App, area: Rect) {
         ]),
         Line::from(vec![Span::styled("●─────●─────●", edge), Span::raw("                       ")]),
     ];
-    frame.render_widget(Paragraph::new(logo_lines).alignment(Alignment::Center), logo);
+    let logo_image = draw_title_image(frame, app, logo);
+    if logo_image.is_none() {
+        frame.render_widget(Paragraph::new(logo_lines).alignment(Alignment::Center), logo);
+    }
     frame.render_widget(
         Paragraph::new(vec![
             Line::styled("rs-dots-and-boxes", fg(TEXT).add_modifier(Modifier::BOLD)),
@@ -254,6 +284,18 @@ fn draw_title(frame: &mut Frame, app: &App, area: Rect) {
         Paragraph::new(Span::styled(build_info::short_version(), fg(DIM))).alignment(Alignment::Right),
         Rect::new(area.x, area.bottom().saturating_sub(1), area.width.saturating_sub(1), 1),
     );
+    logo_image
+}
+
+/// タイトルロゴを画像で置く．画像を使えないときやロゴの領域が足りないときは何もせず `None` を返す（文字のロゴで描く）．
+fn draw_title_image(frame: &mut Frame, app: &App, logo: Rect) -> Option<Rect> {
+    if !graphics_enabled(app) {
+        return None;
+    }
+    let rect = title_image::logo_area(logo)?;
+    let mut cache = app.title_images.borrow_mut();
+    let protocol = cache.protocol(&app.graphics, rect.width, rect.height)?;
+    Some(place_image(frame.buffer_mut(), protocol, rect))
 }
 
 /// About 画面に出す文言（見出しと本文）．
@@ -312,10 +354,11 @@ fn draw_about(frame: &mut Frame, app: &App, area: Rect) {
     );
 }
 
-fn draw_game(frame: &mut Frame, app: &App, area: Rect) {
+/// 対局画面を描く．盤を画像で描いたときはその領域を返す．
+fn draw_game(frame: &mut Frame, app: &App, area: Rect) -> Option<Rect> {
     let (status, board, side, help) = game_layout(area);
     draw_status(frame, app, status);
-    draw_board(frame, app, board);
+    let board_image = draw_board(frame, app, board);
     if app.screen == Screen::GameOver {
         let (_, log) = game_over_side_layout(app, side);
         draw_move_log(frame, app, log);
@@ -323,6 +366,7 @@ fn draw_game(frame: &mut Frame, app: &App, area: Rect) {
         draw_side(frame, app, side);
     }
     draw_help(frame, app, help);
+    board_image
 }
 
 fn game_layout(area: Rect) -> (Rect, Rect, Rect, Rect) {
@@ -384,7 +428,8 @@ fn cursor_visible(app: &App) -> bool {
     app.screen == Screen::Playing && (app.human_can_act() || app.cpu.as_ref().is_some_and(|turn| turn.showing))
 }
 
-fn draw_board(frame: &mut Frame, app: &App, area: Rect) {
+/// 盤を描く．点・辺・箱を画像で描いたときはその領域を返す（行と列のラベル，下の案内の行は文字のまま）．
+fn draw_board(frame: &mut Frame, app: &App, area: Rect) -> Option<Rect> {
     let size = app.game.size;
     let (width, height) = board_block_size(size);
     let content = centered(area, width, height);
@@ -398,6 +443,38 @@ fn draw_board(frame: &mut Frame, app: &App, area: Rect) {
     for row in 0..=size.rows {
         buffer.set_string(content.x, oy + row as u16 * BOX_HEIGHT, format!("{:>2}", row + 1), fg(DIM));
     }
+
+    let image = draw_board_image(frame, app, area, ox, oy);
+    if image.is_none() {
+        draw_board_text(frame.buffer_mut(), app, ox, oy);
+    }
+
+    // 下の案内の行．
+    let info = board_info(app);
+    let info_y = oy + size.rows as u16 * BOX_HEIGHT + 1;
+    let available = area.right().saturating_sub(content.x);
+    Paragraph::new(Line::from(info)).render(Rect::new(content.x, info_y, available, 1), frame.buffer_mut());
+    image
+}
+
+/// 点・辺・箱を画像で置く．画像を使えないときや盤の領域に収まらないときは何もせず `None` を返す（文字で描く）．
+fn draw_board_image(frame: &mut Frame, app: &App, area: Rect, ox: u16, oy: u16) -> Option<Rect> {
+    if !graphics_enabled(app) {
+        return None;
+    }
+    let rect = board_image::image_rect(ox, oy, app.game.size);
+    if rect.x < area.x || rect.right() > area.right() || rect.y < area.y || rect.bottom() > area.bottom() {
+        return None;
+    }
+    let scene = board_image::BoardScene::from_app(app);
+    let mut cache = app.board_images.borrow_mut();
+    let protocol = cache.protocol(&app.graphics, &scene)?;
+    Some(place_image(frame.buffer_mut(), protocol, rect))
+}
+
+/// 文字で点・辺・箱を描く．
+fn draw_board_text(buffer: &mut Buffer, app: &App, ox: u16, oy: u16) {
+    let size = app.game.size;
 
     // 閉じた箱．
     let stroke = app.stroke.as_ref();
@@ -478,9 +555,7 @@ fn draw_board(frame: &mut Frame, app: &App, area: Rect) {
                 if hint_on { fg(GREEN).add_modifier(Modifier::BOLD) } else { fg(FAINT) }
             } else {
                 match evaluation.and_then(|evaluation| evaluation.class(edge)) {
-                    Some(EdgeClass::Best) => fg(GREEN).add_modifier(Modifier::BOLD),
-                    Some(EdgeClass::SameResult) => fg(YELLOW).add_modifier(Modifier::BOLD),
-                    Some(EdgeClass::WorseResult) => fg(DANGER).add_modifier(Modifier::BOLD),
+                    Some(class) => fg(edge_class_color(class)).add_modifier(Modifier::BOLD),
                     None => fg(FAINT),
                 }
             };
@@ -503,12 +578,6 @@ fn draw_board(frame: &mut Frame, app: &App, area: Rect) {
                 .set_style(fg(TEXT));
         }
     }
-
-    // 下の案内の行．
-    let info = board_info(app);
-    let info_y = oy + size.rows as u16 * BOX_HEIGHT + 1;
-    let available = area.right().saturating_sub(content.x);
-    Paragraph::new(Line::from(info)).render(Rect::new(content.x, info_y, available, 1), buffer);
 }
 
 /// 盤の下の案内: ヒントの状態，またはカーソルのある辺（評価の欄を開いていればその値）．
@@ -770,14 +839,15 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_widget(Paragraph::new(lines).alignment(Alignment::Center).block(panel("")), area);
 }
 
-fn draw_particles(buffer: &mut Buffer, app: &App, area: Rect) {
+/// 紙吹雪などを描く．画像を置いた領域（`images`）には書かない．
+fn draw_particles(buffer: &mut Buffer, app: &App, area: Rect, images: &ImageRegions) {
     for particle in &app.particles {
         if !(0.0..1.0).contains(&particle.x) || !(0.0..1.0).contains(&particle.y) {
             continue;
         }
         let x = area.x + (particle.x * f32::from(area.width)) as u16;
         let y = area.y + (particle.y * f32::from(area.height)) as u16;
-        if x < area.right() && y < area.bottom() && buffer[(x, y)].symbol() == " " {
+        if x < area.right() && y < area.bottom() && !images.covers(ratatui::layout::Position::new(x, y)) && buffer[(x, y)].symbol() == " " {
             buffer[(x, y)].set_char(particle.glyph).set_fg(color(particle.color));
         }
     }

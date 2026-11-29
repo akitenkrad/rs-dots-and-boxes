@@ -10,7 +10,7 @@ cargo run --release                      # play
 cargo run --release -- replay FILE       # replay a record
 ```
 
-rs-dots-and-boxes uses Rust edition 2024, [ratatui](https://ratatui.rs) for drawing and [clap](https://docs.rs/clap) for the command line. Terminal image detection, terminal set-up and teardown and the version string come from [term-graphics](https://github.com/akitenkrad/rs-term-graphics), pinned to a commit. Its structure follows [rs-connect-four](https://github.com/akitenkrad/rs-connect-four) and [rs-nim](https://github.com/akitenkrad/rs-nim).
+rs-dots-and-boxes uses Rust edition 2024, [ratatui](https://ratatui.rs) for drawing and [clap](https://docs.rs/clap) for the command line. Terminal image detection, terminal set-up and teardown, the image cache, the stroke font of the title logo and the version string come from [term-graphics](https://github.com/akitenkrad/rs-term-graphics), pinned to a commit. Its structure follows [rs-connect-four](https://github.com/akitenkrad/rs-connect-four) and [rs-nim](https://github.com/akitenkrad/rs-nim).
 
 ## Source layout
 
@@ -27,7 +27,9 @@ rs-dots-and-boxes uses Rust edition 2024, [ratatui](https://ratatui.rs) for draw
 | `src/record.rs` | Reading and writing `.dnbrec` records, and rebuilding the position after any number of edges |
 | `src/i18n.rs` | English and Japanese text for everything the user sees |
 | `src/app.rs` | Screens (title, About, game), input and the edge cursor, normal and replay modes (including `t` from a replay to the title), the solve and the CPU and analysis searches on background threads, the stroke animation, session tally, confetti and rain |
-| `src/ui/mod.rs` | Text drawing (including the About screen and the version on the title screen), and the terminal size needed for a given board |
+| `src/ui/mod.rs` | Drawing (including the About screen and the version on the title screen), and the terminal size needed for a given board. Uses the images below when the terminal can show them, and text otherwise |
+| `src/ui/board_image.rs` | The dots, edges and boxes as one image: the background, the faint dotted marks of the edges and the dots (drawn once per board size and cell size), drawn edges (the last one yellow and thicker, the rest of that turn pale yellow), boxes in the colour of their owner, the cursor frame, hint lines, the evaluation dashes and values, and the growing edge and filling box. Cached by board state, size, cursor, the last turn, hints, shown evaluation colours and values, quantised animation progress and cell size |
+| `src/ui/title_image.rs` | The “DOTS AND BOXES” title logo as one image in the stroke font of term-graphics, between a blue and a red box, cached by cell size and size in cells |
 | `src/build_info.rs` | The version string `v0.1.0 (abc1234)` shown on the title and About screens |
 | `src/graphics.rs` | Re-exports the terminal image detection of term-graphics; the reasons are worded in `i18n.rs` |
 
@@ -49,7 +51,9 @@ Every value — in the table, in the search and in `EdgeEvaluation` — is a sco
 
 ```sh
 cargo test                              # unit and integration tests
-cargo test -- --ignored --nocapture     # exhaustive 3x3 checks, timings, Strong self-play, screen dumps
+cargo test -- --ignored --nocapture     # exhaustive 3x3 checks, timings, Strong self-play, screen dumps, PNG export
+UI_IMAGE_PNG_DIR=/tmp/dnb cargo test --lib -- --ignored --nocapture png   # write the board and logo images as PNG
+cargo test --release -- --ignored --nocapture board_image                 # board image build time (5x5, under 2 ms)
 cargo test --release -- --ignored --nocapture strong_self_play   # Strong against Easy and Normal on 4x4 and 5x5
 RS_DOTS_AND_BOXES_WRITE=1 cargo test -- --ignored write_         # rewrite the UI baselines and the sample records
 cargo clippy --all-targets -- -D warnings
@@ -72,6 +76,9 @@ The integration tests are built into a single test binary: `tests/all.rs` is the
 | `cli.rs` | `replay --print` output and errors, `--record-dir` / `--cols` / `--rows` with `replay` rejected, board size range |
 | `about.rs` | Opening and leaving the About screen, its text fitting in 80 × 24 in both languages, and the `a About` key and version on the title screen |
 | `graphics.rs` | The embedded version, keeping the image detection result in the app, the wording of every detection reason, and `graphics` without a terminal |
+| `ui_images.rs` | With images on, no text dots, edges or box marks and no particles inside the board and logo images; the labels, the line under the board (cursor edge and value), the side column and the subtitle still text and unchanged; game over and replays drawn as images; the hint does not flash; images rebuilt only when their key changes |
+
+The pixel tests are unit tests in `src/ui/board_image.rs` and `src/ui/title_image.rs`: drawn edges have pixels and edges not drawn do not, closed boxes in blue and red, the yellow last move and pale yellow turn, the cursor frame, the hint and the three evaluation colours, animation steps change both the pixels and the cache key, image sizes equal cells × cell pixels for 2 × 2, 3 × 3, 5 × 5, 5 × 2 and other boards at several cell sizes, and every logo letter has pixels.
 
 ### Strength of Strong on large boards
 

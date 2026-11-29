@@ -39,5 +39,8 @@ mod solver;
 #[path = "all/ui.rs"]
 mod ui;
 
+#[path = "all/ui_images.rs"]
+mod ui_images;
+
 #[path = "all/ui_regression.rs"]
 mod ui_regression;
